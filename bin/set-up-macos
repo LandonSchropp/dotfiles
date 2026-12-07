@@ -59,6 +59,7 @@ defaults write com.apple.universalaccess com.apple.custommenu.apps -array \
 defaults write NSGlobalDomain NSUserKeyEquivalents -dict-add Minimize $'\xef\x9c\x95'
 defaults write com.mitchellh.ghostty NSUserKeyEquivalents -dict-add 'Hide Ghostty' $'\xef\x9c\x96'
 defaults write com.ngocluu.goodlinks NSUserKeyEquivalents -dict-add 'Hide GoodLinks' $'\xef\x9c\x97'
+# shellcheck disable=SC2016 # The $ is the Shift modifier, not an expansion.
 defaults write notion.id NSUserKeyEquivalents -dict-add 'Copy Link to Current Page' '@$c'
 
 # Keyboard > Keyboard Shortcuts > Screenshots > Save picture of selected area as a file (⇧⌘4): Off
@@ -231,6 +232,9 @@ remove_from_login_items Notion
 remove_from_login_items Spotify
 remove_from_login_items Steam
 remove_from_login_items Tuple
+
+# Apple menu > Restart > Reopen windows when logging back in: Off
+defaults write com.apple.loginwindow TALLogoutSavesState -bool false
 
 # Finder > Settings > New Finder windows show: Home folder
 defaults write com.apple.finder NewWindowTarget PfHm
