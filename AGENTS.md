@@ -72,6 +72,10 @@ Brewfile                # Homebrew package definitions
 - LaunchAgent services in `Library/LaunchAgents/` for system automation
 - Karabiner keyboard remapping configuration in `config/karabiner/karabiner.json`
 
+### PATH
+
+Every zsh, interactive or not, has Homebrew, mise, pnpm and `~/.local/bin` on PATH. Commands that apps and launch agents run through zsh can call those tools by name, without setting PATH or using absolute paths. Set PATH only for commands that run without zsh, such as yabai's signal actions. To add a directory, add it to `zshenv_path` in `zshenv`.
+
 ### Purpose-Built Utilities
 
 Some tasks are too involved for a single script but not substantial enough to warrant their own repository. These live in `local/share/<name>/`: one file per utility, plus any shared support code and data. These are symlinked to `~/.local/share/<name>` (`$XDG_DATA_HOME`). Each command is exposed on `PATH` by symlinking it into `local/bin/`. Because `local` is rcup-linked to `~/.local`, these symlinks land in `~/.local/bin`, which is on `PATH` via `XDG_BIN_HOME` — no extra wiring needed.
