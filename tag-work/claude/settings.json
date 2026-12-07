@@ -1,7 +1,9 @@
 {
   "skillListingBudgetFraction": 0.2,
   "env": {
-    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
+    "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "1m",
+    "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
+    "CLAUDE_CODE_IDLE_COMPACT_MIN_TOKENS": "400000"
   },
   "autoMode": {
     "allow": [
