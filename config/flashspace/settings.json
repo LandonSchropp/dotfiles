@@ -30,7 +30,7 @@
   "restartAppOnWakeUp" : false,
   "restoreHiddenAppsOnSwitch" : true,
   "runScriptAfterWorkspaceChange" : "$HOME/.local/bin/arrange-windows $PROFILE $WORKSPACE",
-  "runScriptOnLaunch" : "",
+  "runScriptOnLaunch" : "$HOME/.local/bin/switch-profile",
   "runScriptOnProfileChange" : "",
   "runScriptOnWorkspaceChange" : "",
   "showFloatingNotifications" : true,
