@@ -22,12 +22,16 @@ local function select_choice()
   end
 end
 
+local function open_diagnostic_float(_, bufnr)
+  vim.diagnostic.open_float({ bufnr = bufnr, scope = "cursor", focus = false })
+end
+
 local function next_diagnostic()
-  vim.diagnostic.jump({ count = 1, float = true })
+  vim.diagnostic.jump({ count = 1, on_jump = open_diagnostic_float })
 end
 
 local function previous_diagnostic()
-  vim.diagnostic.jump({ count = -1, float = true })
+  vim.diagnostic.jump({ count = -1, on_jump = open_diagnostic_float })
 end
 
 return function(_)
