@@ -4,7 +4,7 @@
 local plugins = {
   {
     "AstroNvim/AstroNvim",
-    version = "^6",
+    version = "^7",
     import = "astronvim.plugins",
     opts = {
 
