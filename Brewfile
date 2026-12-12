@@ -2,7 +2,7 @@
 
 tap "asmvik/formulae"
 tap "PeonPing/tap"
-tap "sheprd-labs/tap"
+tap "landonschropp/dotfiles", "file://#{Dir.home}/.dotfiles"
 tap "keith/formulae"
 
 brew "asciinema"
@@ -78,7 +78,7 @@ cask "meetingbar"
 cask "monitorcontrol"
 cask "obsidian"
 cask "raycast"
-cask "sheprd"
+cask "landonschropp/dotfiles/sheprd"
 cask "shottr"
 cask "spotify"
 cask "the-unarchiver"

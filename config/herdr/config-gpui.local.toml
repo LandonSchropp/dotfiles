@@ -43,3 +43,6 @@ size = 16.0
 
 [edge_light]
 enabled = false
+
+[updates]
+auto_update = false
