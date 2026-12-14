@@ -209,6 +209,7 @@
     "ls-notes@landonschropp": true,
     "ls-writing@landonschropp": true,
     "ls-browser@landonschropp": true,
+    "ls-planning@landonschropp-personal": true,
     "ponytail@ponytail": true,
     "agent-lint@babylist": true,
     "devin@babylist": true,
@@ -227,6 +228,12 @@
       "source": {
         "source": "directory",
         "path": "/Users/landon/Development/agent-toolkit"
+      }
+    },
+    "landonschropp-personal": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/landon/Development/personal-agent-toolkit"
       }
     },
     "ponytail": {
