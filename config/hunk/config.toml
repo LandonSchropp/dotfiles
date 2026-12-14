@@ -19,6 +19,7 @@ cursor_line = "row"
 "hunk.review.editSelectedFile" = "E"
 "hunk.review.deleteActiveNote" = "d"
 "hunk.review.saveNote" = "enter"
+"hunk.view.toggleAgentNotes" = false
 
 # Tokyo Night Storm, matching Ghostty and Neovim.
 [themes.tokyo-night-storm]
