@@ -209,7 +209,7 @@
     "ls-scripting@landonschropp": true,
     "ls-typescript@landonschropp": true,
     "ls-ruby@landonschropp": true,
-    "ls-interactivity@landonschropp": true,
+    "ls-editor@landonschropp": true,
     "ls-code@landonschropp": true,
     "ls-agent@landonschropp": true,
     "ls-agent-toolkit@landonschropp": true,
