@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Applies the BB settings in config/bb/settings.yml, which lists only the settings that differ from
+# BB's defaults. Safe to run repeatedly.
+
+settings="$(
+  ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]) || {})' \
+    "$(cd "$(dirname "$0")/.." && pwd)/config/bb/settings.yml"
+)"
+
+# Prints each entry of a settings section as a tab-separated key and value. Strings print bare, and
+# everything else prints as compact JSON.
+function entries() {
+  jq --raw-output --arg section "$1" '
+    .[$section] // {}
+    | to_entries[]
+    | [.key, (.value | if type == "string" then . else tojson end)]
+    | @tsv
+  ' <<<"$settings"
+}
+
+# Sets each entry of a settings section with the given bb command.
+function apply() {
+  local section="$1"
+  shift
+
+  while IFS=$'\t' read -r key value; do
+    bb "$@" "$key" "$value"
+  done < <(entries "$section")
+}
+
+theme="$(jq --raw-output '.theme // empty' <<<"$settings")"
+
+if [[ -n "$theme" ]]; then
+  bb theme set "$theme"
+fi
+
+apply general settings general
+apply experiments settings experiment
+apply ui settings ui set
+apply threadList thread-list prefs set
