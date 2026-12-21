@@ -40,9 +40,3 @@ size = 16.0
 
 [pane_keys]
 "shift-enter" = "text:\n"
-
-[edge_light]
-enabled = false
-
-[updates]
-auto_update = false
