@@ -114,6 +114,7 @@ local function draw(state, row, index)
 		selected = state.focused == row.id,
 		shrink = false, cursor = "pointer",
 		msg = { focus = row.id },
+		context = { menu = "workspace", workspace = row.id },
 		carry = { workspace = row.id },
 		accept = { over = row.id },
 		style = {
@@ -277,6 +278,8 @@ return mod {
 				if workspace.focused then follow(state, workspace.id) end
 			end
 			return state
+		elseif msg.menu then
+			return state, { { to = "provider:sheprd", msg = msg } }
 		elseif msg.focus then
 			return focus(state, msg.focus)
 		elseif msg.over then
