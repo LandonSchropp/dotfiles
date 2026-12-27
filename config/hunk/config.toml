@@ -6,6 +6,7 @@ hunk_headers = false
 menu_bar = false
 agent_notes = true
 copy_decorations = false
+copy_on_select = true
 cursor_line = "row"
 
 [keybindings]
