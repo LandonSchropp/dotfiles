@@ -13,6 +13,7 @@ show_listening_ports = false
 show_repository_icons = false
 
 [sidebar]
+flat_workspaces = true
 device_footer = "auto"
 change_counts = "local"
 family = "JetBrainsMono Nerd Font Mono"
@@ -40,3 +41,9 @@ size = 16.0
 
 [pane_keys]
 "shift-enter" = "text:\n"
+
+[edge_light]
+enabled = false
+
+[worktrees]
+apply_to = []
