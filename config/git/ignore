@@ -17,3 +17,5 @@ git-town.toml
 .playwright-cli
 .agent
 .claude/projects
+
+**/.claude/.cc-writes/
