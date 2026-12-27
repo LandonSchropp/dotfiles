@@ -32,11 +32,15 @@ padding_x = 6
 family = "JetBrainsMono Nerd Font Mono"
 size = 16.0
 
+# config/sheprd/mods/status shows usage itself.
+[usage]
+show = false
+
 [status_bar]
 theme = "hidden"
 shortcuts = "hidden"
 report_issue = "hidden"
-keep_awake_scope = "system"
+keep_awake = false
 
 [ui]
 size = 16.0
