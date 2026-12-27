@@ -24,8 +24,8 @@ local function follow_theme(theme)
 		title = text, quiet = theme.subtext, parked = text .. "60", line = text .. "30", drop = theme.unread,
 	}
 	AGENT = {
-		working = theme.warning, needs = theme.unread, idle = COLOR.quiet,
-		watching = COLOR.quiet, none = COLOR.quiet, parked = COLOR.parked,
+		working = theme.warning, needs = theme.unread, idle = COLOR.parked,
+		watching = COLOR.parked, none = COLOR.quiet, parked = COLOR.parked,
 	}
 end
 
