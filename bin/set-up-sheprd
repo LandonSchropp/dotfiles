@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+# Builds Sheprd from my fork, unless it's already installed, and links the sheprd command.
+#
+# TODO: When the custom Sheprd build goes away, change the README's prerequisites back to only the
+# Xcode command-line tools, and FlashSpace's Sheprd bundle identifiers back to so.pen.herdr-gpui.
+
+if [ ! -d "/Applications/Sheprd.app" ]; then
+  sheprd_directory="$HOME/Development/sheprd"
+
+  if [ ! -d "$sheprd_directory" ]; then
+    git clone git@github.com:LandonSchropp/sheprd.git "$sheprd_directory"
+  fi
+
+  git -C "$sheprd_directory" switch personal
+  (cd "$sheprd_directory" && mise trust && mise exec -- scripts/install-app.sh)
+fi
+
+# rcup skips links to missing files, so the command can't be linked until Sheprd is installed.
+"$(dirname "$0")/set-up-rcup" local/bin/sheprd

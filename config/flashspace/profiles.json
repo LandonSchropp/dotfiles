@@ -36,7 +36,7 @@
               "name" : "Ghostty"
             },
             {
-              "bundleIdentifier" : "so.pen.herdr-gpui",
+              "bundleIdentifier" : "so.pen.herdr-gpui.dev",
               "iconPath" : "/Applications/Sheprd.app/Contents/Resources/Sheprd.icns",
               "name" : "Sheprd"
             }
@@ -204,7 +204,7 @@
               "name" : "Ghostty"
             },
             {
-              "bundleIdentifier" : "so.pen.herdr-gpui",
+              "bundleIdentifier" : "so.pen.herdr-gpui.dev",
               "iconPath" : "/Applications/Sheprd.app/Contents/Resources/Sheprd.icns",
               "name" : "Sheprd"
             },
@@ -262,7 +262,7 @@
               "name" : "Ghostty"
             },
             {
-              "bundleIdentifier" : "so.pen.herdr-gpui",
+              "bundleIdentifier" : "so.pen.herdr-gpui.dev",
               "iconPath" : "/Applications/Sheprd.app/Contents/Resources/Sheprd.icns",
               "name" : "Sheprd"
             }

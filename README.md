@@ -22,10 +22,10 @@ Before anything else, install any pending system updates.
 softwareupdate -ia
 ```
 
-Then, install the Xcode's CLI tools and accept the license.
+Then, install [Xcode](https://apps.apple.com/app/xcode/id497799835), select it and accept the license.
 
 ```sh
-xcode-select --install
+sudo xcode-select --switch /Applications/Xcode.app
 sudo xcodebuild -license accept
 ```
 
@@ -48,6 +48,7 @@ anything that pops up.
 ~/.dotfiles/bin/set-up-bat           # Configure bat (cat replacement)
 ~/.dotfiles/bin/set-up-fzf           # Install fzf's Git integration
 ~/.dotfiles/bin/set-up-mise-en-place # Install the tools mise manages
+~/.dotfiles/bin/set-up-sheprd        # Build and install Sheprd
 ~/.dotfiles/bin/set-up-launchd       # Set up launchd services
 ~/.dotfiles/bin/set-up-macos         # Configure System Settings
 ~/.dotfiles/bin/set-up-screenshots   # Configure where screenshots are saved
