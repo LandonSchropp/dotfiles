@@ -15,8 +15,7 @@ show_repository_icons = false
 [sidebar]
 flat_workspaces = true
 activity_bar = false
-# The workspace list in config/sheprd only shows while the device footer does. It hides the footer.
-device_footer = "always"
+device_footer = "never"
 change_counts = "local"
 family = "JetBrainsMono Nerd Font Mono"
 size = 16.0
