@@ -1,0 +1,311 @@
+-- The workspace list: each workspace under its parent, with its project and pull requests. The
+-- tree_data provider reads them from Herdr. Dragging or parking one saves it through herdr-group.
+local pulls = use "tree-pulls"
+
+local STEP = 24
+-- Text sizes in pixels, since Sheprd only tells layouts the nearest named size. LINE is a name's line,
+-- and SMALL the project and pull requests.
+local SIZE = 17
+local SMALL, LINE = SIZE - 2, SIZE + 6
+-- How far a row's highlight starts in, to sit midway between its parent's line and its 10px icon.
+local INSET = 15 - (STEP + 5) / 2
+-- Space inside a row above and below its text, between rows, and above a new group.
+local PAD, GAP, GROUP = 9, 3, 17
+-- The same faint wash marks the hovered row, in style.luau.
+local ROW = "#8088a81c"
+local THEME, COLOR, AGENT = {}, {}, {}
+
+-- Takes the colors from Sheprd's current theme.
+local function follow_theme(theme)
+	THEME = theme
+	local text = theme.foreground or "#c0caf5"
+	COLOR = {
+		title = text, quiet = theme.subtext, parked = text .. "60", line = text .. "30", drop = theme.unread,
+	}
+	AGENT = {
+		working = theme.warning, needs = theme.unread, idle = theme.success,
+		watching = COLOR.quiet, none = COLOR.quiet, parked = COLOR.parked,
+	}
+end
+
+local function find(rows, id)
+	for index, row in rows do
+		if row.id == id then return row, index end
+	end
+	return nil, nil
+end
+
+local function children(rows, id)
+	local out = {}
+	for _, row in rows do
+		if row.parent == id then table.insert(out, row) end
+	end
+	return out
+end
+
+local function depth(rows, row)
+	local level = 0
+	while row and row.parent do
+		level += 1
+		row = find(rows, row.parent)
+	end
+	return level
+end
+
+local function under(rows, row, id)
+	while row and row.parent do
+		if row.parent == id then return true end
+		row = find(rows, row.parent)
+	end
+	return false
+end
+
+-- Whether `row` may sit under `parent`: anywhere but under itself or one of its own.
+local function fits(rows, row, parent)
+	return parent == nil or (parent.id ~= row.id and not under(rows, parent, row.id))
+end
+
+-- Where a row dropped on `target` would land: before it, after it, or as its
+-- first child when the pointer is to the right of its name.
+local function landing(rows, carried, target, x, y)
+	if not carried or not target or carried.id == target.id then return nil end
+	local parent = if target.parent then find(rows, target.parent) else nil
+	local place = if y < 0.5 then "before" else "after"
+	if place == "after" and (x > 0.45 or #children(rows, target.id) > 0) then
+		parent, place = target, "inside"
+	end
+	if not fits(rows, carried, parent) then return nil end
+	return { target = target.id, place = place, parent = parent and parent.id, depth = if parent then depth(rows, parent) + 1 else 0 }
+end
+
+local function move(rows, carried, spot)
+	local moving, rest = {}, {}
+	for _, row in rows do
+		table.insert(if row.id == carried or under(rows, row, carried) then moving else rest, row)
+	end
+	moving[1].parent = spot.parent
+	local _, at = find(rest, spot.target)
+	if not at then return rows end
+	if spot.place == "after" then
+		while rest[at + 1] and under(rest, rest[at + 1], spot.target) do at += 1 end
+	end
+	local offset = if spot.place == "before" then at - 1 else at
+	for index, row in moving do table.insert(rest, offset + index, row) end
+	return rest
+end
+
+local function guide(level, own, top, bottom)
+	return ui.row { float = { left = 15 + (level - own) * STEP - INSET, top = top, bottom = bottom }, width = 1, style = { background = COLOR.line } }
+end
+
+local function drop_line(level, own, edge)
+	return ui.row { float = { left = 8 + (level - own) * STEP - INSET, right = 8, [edge] = -GAP / 2 - 1 }, height = 2, style = { background = COLOR.drop, radius = 1 } }
+end
+
+local function draw(state, row, index)
+	local rows = state.rows
+	local level = depth(rows, row)
+	local parked = row.agent == "parked"
+	local kids = children(rows, row.id)
+	local above = rows[index - 1]
+	local item: any = {
+		key = row.id,
+		class = "tree-row",
+		selected = state.focused == row.id,
+		shrink = false, cursor = "pointer",
+		msg = { focus = row.id },
+		carry = { workspace = row.id },
+		accept = { over = row.id },
+		style = {
+			gap = 4, radius = 8,
+			background = if state.focused == row.id then ROW else nil,
+			padding = { left = 8 - INSET, right = 10, top = PAD, bottom = PAD },
+			margin = { left = level * STEP + INSET, top = if level == 0 and above and (above.parent or #kids > 0) then GROUP else GAP },
+			opacity = if state.carried == row.id then 0.35 else 1,
+		},
+	}
+	-- A line for each ancestor that has more children below this row.
+	local walk = row
+	for at = level - 1, 0, -1 do
+		local siblings = children(rows, walk.parent)
+		local last = siblings[#siblings].id == walk.id
+		if walk == row or not last then table.insert(item, guide(at, level, -GAP, if last then PAD else 0)) end
+		walk = find(rows, walk.parent)
+	end
+	-- Its own line starts as far below the icon as the name is beside it.
+	if #kids > 0 then table.insert(item, guide(level, level, PAD + LINE + 2.5, 0)) end
+	table.insert(item, ui.row {
+		align = "center", height = LINE, style = { gap = 5.5 },
+		ui.row {
+			width = 14, height = LINE, shrink = false, align = "center", justify = "center", style = { padding = { top = 2 } },
+			ui.icon { `app-agent-{row.agent}`, size = if row.agent == "watching" then 14 else 10, spin = row.agent == "working", style = { color = AGENT[row.agent] } },
+		},
+		ui.row { grow = true, ui.text { row.name, size = SIZE, weight = "medium", truncate = true, style = { color = if parked then COLOR.parked else COLOR.title } } },
+		-- With the row's own gap, a long name stops 24px short of the project.
+		ui.row { shrink = false, style = { padding = { left = 18.5 } }, ui.text { row.project, size = SMALL, style = { color = if parked then COLOR.parked else COLOR.quiet } } },
+	})
+	if row.pulls then table.insert(item, pulls { theme = THEME, counts = row.pulls, size = SMALL, color = if parked then COLOR.parked else nil, indent = 18.5 }) end
+	local spot = state.spot
+	if spot and spot.target == row.id then
+		table.insert(item, drop_line(spot.depth, level, if spot.place == "before" then "top" else "bottom"))
+	end
+	return ui.column(item)
+end
+
+-- Which icon a row shows. `live` is the agent's status as Sheprd last told it, which comes sooner
+-- than the script's.
+local function mark(row, live)
+	local status = live or row.status
+	if row.parked then return "parked"
+	elseif status == "done" or status == "blocked" then return "needs"
+	elseif status == "working" then return "working"
+	elseif status == "idle" then return if row.watching then "watching" else "idle"
+	else return "none" end
+end
+
+-- Brings the rows up to date with what Herdr reports. A row keeps its place, and new ones go last.
+local function refresh(rows, workspaces, live)
+	local fresh, flat, out = {}, {}, {}
+	for _, row in workspaces do fresh[row.id] = table.clone(row) end
+	local function add(row)
+		if row.parent and not fresh[row.parent] then row.parent = nil end
+		row.agent = mark(row, live and live[row.id])
+		table.insert(flat, row)
+	end
+	for _, old in rows do
+		if fresh[old.id] then add(fresh[old.id]) end
+	end
+	for _, row in workspaces do
+		if not find(flat, row.id) then add(fresh[row.id]) end
+	end
+	-- Each parent, then everything under it.
+	local function place(parent)
+		for _, row in flat do
+			if row.parent == parent then
+				table.insert(out, row)
+				place(row.id)
+			end
+		end
+	end
+	place(nil)
+	-- Rows that ended up under each other would never be placed: show them at the top level.
+	for _, row in flat do
+		if not find(out, row.id) then
+			row.parent = nil
+			table.insert(out, row)
+			place(row.id)
+		end
+	end
+	return out
+end
+
+-- The message that saves a moved row's parent in Herdr.
+local function saved_parent(row)
+	return { { to = "provider:tree_data", msg = { nest = row.id, parent = row.parent } } }
+end
+
+-- The next or previous row as shown, skipping parked ones and wrapping around.
+local function neighbor(rows, id, step)
+	local _, at = find(rows, id)
+	at = at or (if step == 1 then 0 else 1)
+	for _ = 1, #rows do
+		at = (at - 1 + step) % #rows + 1
+		if rows[at].agent ~= "parked" then return rows[at].id end
+	end
+	return nil
+end
+
+-- Selects a row, and has Sheprd go to that workspace. `sent` holds where it was asked to go and
+-- hasn't said it is yet.
+local function focus(state, id)
+	if not id then return end
+	state.focused = id
+	table.insert(state.sent, id)
+	return state, { { to = "provider:sheprd", msg = { focus_workspace = id } } }
+end
+
+-- Takes in where Sheprd says it is. Until it has caught up with the last row chosen here, it still
+-- names earlier ones, which must not move the selection back.
+local function follow(state, id)
+	if id == state.seen or not find(state.rows, id) then return end
+	state.seen = id
+	local at = table.find(state.sent, id)
+	if at then
+		for _ = 1, at do table.remove(state.sent, 1) end
+		if #state.sent > 0 then return end
+	end
+	state.sent, state.focused = {}, id
+end
+
+return mod {
+	keys = { ["cmd-j"] = "next", ["cmd-k"] = "previous", ["cmd-p"] = "park" },
+	subscribe = { "provider/tree_data", "provider/sheprd" },
+	-- What was saved may be from Sheprd's own list, which runs when this one can't.
+	init = function(saved)
+		return { rows = saved and saved.rows or {}, focused = saved and saved.focused, sent = {} }
+	end,
+	update = function(state, msg)
+		if msg == "next" or msg == "previous" then
+			return focus(state, neighbor(state.rows, state.focused, if msg == "next" then 1 else -1))
+		elseif msg == "park" then
+			local row = find(state.rows, state.focused)
+			if not row then return end
+			local on = row.agent ~= "parked"
+			row.parked = if on then "1" else nil
+			row.agent = mark(row, state.live and state.live[row.id])
+			return state, { { to = "provider:tree_data", msg = { park = row.id, on = on } } }
+		end
+		if type(msg) ~= "table" then return end
+		if msg.topic == "provider/tree_data" then
+			if not msg.value then return end
+			state.rows = refresh(state.rows, msg.value.workspaces, state.live)
+			if not find(state.rows, state.focused) then
+				state.focused = nil
+				for _, row in state.rows do
+					if row.focused then state.focused = row.id end
+				end
+			end
+			return state
+		elseif msg.topic == "provider/sheprd" then
+			-- Follows Sheprd wherever it goes, such as from a shortcut or the palette, and shows each
+			-- agent's status as soon as it changes.
+			state.live = {}
+			for _, workspace in (msg.value and msg.value.workspaces) or {} do
+				local row = find(state.rows, workspace.id)
+				state.live[workspace.id] = workspace.agent_status
+				if row then row.agent = mark(row, workspace.agent_status) end
+				if workspace.focused then follow(state, workspace.id) end
+			end
+			return state
+		elseif msg.focus then
+			return focus(state, msg.focus)
+		elseif msg.over then
+			local id = msg.carry and msg.carry.workspace
+			local carried = id and find(state.rows, id)
+			if msg.phase == "over" then
+				state.carried = id
+				state.spot = landing(state.rows, carried, find(state.rows, msg.over), msg.x or 0, msg.y or 0)
+			else
+				local sends = {}
+				if msg.phase == "drop" and state.spot and carried then
+					local before = carried.parent
+					state.rows = move(state.rows, id, state.spot)
+					if carried.parent ~= before then
+						sends = saved_parent(carried)
+					end
+				end
+				state.carried, state.spot = nil, nil
+				return state, sends
+			end
+		end
+	end,
+	view = function(state, app)
+		follow_theme(app.sheprd_theme or {})
+		local items = {}
+		for index, row in state.rows do table.insert(items, draw(state, row, index)) end
+		return ui.column {
+			grow = true, gap = "none",
+			ui.column { grow = true, scroll = true, gap = "none", style = { padding = { x = 8, y = 4 } }, table.unpack(items) },
+		}
+	end,
+}

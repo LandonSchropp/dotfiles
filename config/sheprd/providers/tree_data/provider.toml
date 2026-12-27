@@ -1,0 +1,5 @@
+# Your real Herdr workspaces, for the sidebar. It saves a workspace's parent when you drag it, and
+# parks or unparks it when you press cmd+p. It changes nothing else.
+kind = "process"
+command = ["/opt/homebrew/bin/bash", "workspaces.sh"]
+start = "always"

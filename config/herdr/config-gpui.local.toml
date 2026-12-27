@@ -6,7 +6,7 @@
 layout = "comfortable-rounded"
 theme = "TokyoNight Storm"
 show_system_load = false
-tab_layout = "cards"
+tab_layout = "outline"
 show_agents = false
 show_sidebar_search = false
 show_listening_ports = false
@@ -14,7 +14,9 @@ show_repository_icons = false
 
 [sidebar]
 flat_workspaces = true
-device_footer = "auto"
+activity_bar = false
+# The workspace list in config/sheprd only shows while the device footer does. It hides the footer.
+device_footer = "always"
 change_counts = "local"
 family = "JetBrainsMono Nerd Font Mono"
 size = 16.0
@@ -47,3 +49,12 @@ enabled = false
 
 [worktrees]
 apply_to = []
+
+# Lays the window out from the files in config/sheprd.
+[features]
+moonframe_window = true
+
+# The workspace list uses cmd+j, cmd+k and cmd+p.
+[keybindings]
+clear_pane = ""
+workspace_picker = ""
