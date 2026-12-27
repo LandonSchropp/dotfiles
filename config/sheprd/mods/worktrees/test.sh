@@ -51,6 +51,32 @@ assert(state.focused == "grouping", "a late report doesn't move it back")
 follow(state, "grouping")
 follow(state, "rules")
 assert(state.focused == "rules", "follows Sheprd elsewhere")
+-- The right-click menu. Rename and Close act on the workspace Sheprd is on, so they wait for it.
+local function choose(state, id, choice)
+	state.menu = id
+	local _, sends = pick(state, choice)
+	return sends[1].msg
+end
+local function menu_state() return { rows = sample(), focused = "editor", seen = "editor", sent = {} } end
+state = menu_state()
+assert(choose(state, "status", "close_workspace").focus_workspace == "status", "goes there first")
+assert(arrived(state, "editor") == nil, "a late report doesn't close the wrong one")
+assert(arrived(state, "status") == "close_workspace" and arrived(state, "status") == nil, "closes it once there")
+state = menu_state()
+assert(choose(state, "editor", "close_workspace").command == "close_workspace", "closes the one it's on right away")
+state = menu_state()
+focus(state, "rules")
+assert(choose(state, "editor", "close_workspace").focus_workspace == "editor", "waits while Sheprd is on its way elsewhere")
+state = menu_state()
+choose(state, "status", "close_workspace")
+focus(state, "rules")
+assert(arrived(state, "status") == nil, "moving on cancels it")
+state = menu_state()
+choose(state, "status", "close_workspace")
+follow(state, "rules")
+assert(arrived(state, "rules") == nil and arrived(state, "status") == nil, "ending up elsewhere cancels it")
+state = menu_state()
+assert(choose(state, "rules", "park").on == true and choose(state, "rules", "park").on == false, "parks and unparks")
 local ui = require("@sheprd/ui")
 return sheprd.mod({ watch = {}, init = function() return {} end, view = function() return ui.text("ok") end })
 LUAU

@@ -1,6 +1,7 @@
 -- The workspace list: each workspace under its parent, with its project and pull requests. The
 -- tree_data provider reads them from Herdr. Dragging or parking one saves it through herdr-group.
 local pulls = use "tree-pulls"
+local menu = use "menu"
 
 local STEP = 22
 -- Text sizes in pixels, since Sheprd only tells layouts the nearest named size. LINE is a name's line,
@@ -102,6 +103,26 @@ local function drop_line(level, own, edge)
 	return ui.row { float = { left = 8 + (level - own) * STEP - INSET, right = 8, [edge] = -GAP / 2 - 1 }, height = 2, style = { background = COLOR.drop, radius = 1 } }
 end
 
+-- The menu a right-click opens. More opens Sheprd's own, with everything else.
+local function actions(row)
+	local parked = row.agent == "parked"
+	return ui.row {
+		float = { left = 0, right = 0, bottom = 0 }, height = 1,
+		ui.popover {
+			open = true, dismiss = "close-menu", side = "bottom", align = "start", gap = 4, width = 180,
+			style = { padding = 0, radius = 10 },
+			content = menu { items = {
+				{ id = "park", label = if parked then "Unpark" else "Park", icon = if parked then "play" else "circle-parking" },
+				{ id = "rename_workspace", label = "Rename", icon = "pencil" },
+				{ id = "close_workspace", label = "Close", icon = "x" },
+				"separator",
+				{ id = "more", label = "More…", icon = "ellipsis" },
+			} },
+			ui.row { width = 1, height = 1, shrink = false },
+		},
+	}
+end
+
 local function draw(state, row)
 	local rows = state.rows
 	local level = depth(rows, row)
@@ -113,7 +134,7 @@ local function draw(state, row)
 		selected = state.focused == row.id,
 		shrink = false, cursor = "pointer",
 		msg = { focus = row.id },
-		context = { menu = "workspace", workspace = row.id },
+		context = { open_menu = row.id },
 		carry = { workspace = row.id },
 		accept = { over = row.id },
 		style = {
@@ -146,6 +167,7 @@ local function draw(state, row)
 		ui.row { shrink = false, style = { padding = { left = 14.5 } }, ui.text { row.project, size = SMALL, style = { color = if parked then COLOR.parked else COLOR.quiet } } },
 	})
 	if row.pulls then table.insert(item, pulls { theme = THEME, counts = row.pulls, size = SIZE - 3, color = if parked then COLOR.parked else nil, indent = 22.5 }) end
+	if state.menu == row.id then table.insert(item, actions(row)) end
 	local spot = state.spot
 	if spot and spot.target == row.id then
 		table.insert(item, drop_line(spot.depth, level, if spot.place == "before" then "top" else "bottom"))
@@ -220,9 +242,41 @@ end
 -- hasn't said it is yet.
 local function focus(state, id)
 	if not id then return end
-	state.focused = id
+	state.focused, state.after = id, nil
 	table.insert(state.sent, id)
 	return state, { { to = "provider:sheprd", msg = { focus_workspace = id } } }
+end
+
+local function park(state, row)
+	if not row then return end
+	local on = row.agent ~= "parked"
+	row.parked = if on then "1" else nil
+	row.agent = mark(row, state.live and state.live[row.id])
+	return state, { { to = "provider:tree_data", msg = { park = row.id, on = on } } }
+end
+
+-- Does what was picked in a row's menu. Sheprd renames and closes the workspace it's on, so those
+-- wait in `after` until Sheprd says it has gone there.
+local function pick(state, choice)
+	local id = state.menu
+	state.menu = nil
+	if not find(state.rows, id) then return state end
+	if choice == "park" then return park(state, find(state.rows, id)) end
+	if choice == "more" then return state, { { to = "provider:sheprd", msg = { menu = "workspace", workspace = id } } } end
+	local there = state.seen == id
+	for _, sent in state.sent do there = there and sent == id end
+	if there then return state, { { to = "provider:sheprd", msg = { command = choice } } } end
+	local _, sends = focus(state, id)
+	state.after = { id = id, command = choice }
+	return state, sends
+end
+
+-- What was waiting for Sheprd to reach workspace `id`. Going anywhere else first drops it.
+local function arrived(state, id)
+	local after = state.after
+	if not after or (id ~= after.id and table.find(state.sent, after.id)) then return nil end
+	state.after = nil
+	return if id == after.id then after.command else nil
 end
 
 -- Takes in where Sheprd says it is. Until it has caught up with the last row chosen here, it still
@@ -249,12 +303,10 @@ return mod {
 		if msg == "next" or msg == "previous" then
 			return focus(state, neighbor(state.rows, state.focused, if msg == "next" then 1 else -1))
 		elseif msg == "park" then
-			local row = find(state.rows, state.focused)
-			if not row then return end
-			local on = row.agent ~= "parked"
-			row.parked = if on then "1" else nil
-			row.agent = mark(row, state.live and state.live[row.id])
-			return state, { { to = "provider:tree_data", msg = { park = row.id, on = on } } }
+			return park(state, find(state.rows, state.focused))
+		elseif msg == "close-menu" then
+			state.menu = nil
+			return state
 		end
 		if type(msg) ~= "table" then return end
 		if msg.topic == "provider/tree_data" then
@@ -270,16 +322,23 @@ return mod {
 		elseif msg.topic == "provider/sheprd" then
 			-- Follows Sheprd wherever it goes, such as from a shortcut or the palette, and shows each
 			-- agent's status as soon as it changes.
+			local command
 			state.live = {}
 			for _, workspace in (msg.value and msg.value.workspaces) or {} do
 				local row = find(state.rows, workspace.id)
 				state.live[workspace.id] = workspace.agent_status
 				if row then row.agent = mark(row, workspace.agent_status) end
-				if workspace.focused then follow(state, workspace.id) end
+				if workspace.focused then
+					command = arrived(state, workspace.id)
+					follow(state, workspace.id)
+				end
 			end
+			return state, if command then { { to = "provider:sheprd", msg = { command = command } } } else nil
+		elseif msg.open_menu then
+			state.menu = msg.open_menu
 			return state
-		elseif msg.menu then
-			return state, { { to = "provider:sheprd", msg = msg } }
+		elseif msg.pick then
+			return pick(state, msg.pick)
 		elseif msg.focus then
 			return focus(state, msg.focus)
 		elseif msg.over then
