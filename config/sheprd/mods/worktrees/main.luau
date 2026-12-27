@@ -23,7 +23,7 @@ local function follow_theme(theme)
 		title = text, quiet = theme.subtext, parked = text .. "60", line = text .. "30", drop = theme.unread,
 	}
 	AGENT = {
-		working = theme.warning, needs = theme.unread, idle = theme.success,
+		working = theme.warning, needs = theme.unread, idle = COLOR.quiet,
 		watching = COLOR.quiet, none = COLOR.quiet, parked = COLOR.parked,
 	}
 end
@@ -117,34 +117,35 @@ local function draw(state, row)
 		carry = { workspace = row.id },
 		accept = { over = row.id },
 		style = {
-			gap = 4, radius = 8,
+			gap = 0, radius = 8,
 			background = if state.focused == row.id then ROW else nil,
 			padding = { left = 8 - INSET, right = 10, top = PAD, bottom = PAD },
 			margin = { left = level * STEP + INSET, top = GAP },
 			opacity = if state.carried == row.id then 0.35 else 1,
 		},
 	}
-	-- A line for each ancestor that has more children below this row.
-	local walk = row
+	-- A line for each ancestor, which ends at the last row nested anywhere under it.
+	local walk, last = row, #kids == 0
 	for at = level - 1, 0, -1 do
 		local siblings = children(rows, walk.parent)
-		local last = siblings[#siblings].id == walk.id
-		if walk == row or not last then table.insert(item, guide(at, level, -GAP, if last then PAD else 0)) end
+		last = last and siblings[#siblings].id == walk.id
+		table.insert(item, guide(at, level, -GAP, if last then PAD else 0))
 		walk = find(rows, walk.parent)
 	end
-	-- Its own line starts as far below the icon as the name is beside it.
+	-- Its own line starts 8px below the icon.
 	if #kids > 0 then table.insert(item, guide(level, level, PAD + LINE + 2.5, 0)) end
 	table.insert(item, ui.row {
-		align = "center", height = LINE, style = { gap = 5.5 },
+		-- The gap lines the name up with the icons nested under it.
+		align = "center", height = LINE, style = { gap = 11.5 },
 		ui.row {
 			width = 14, height = LINE, shrink = false, align = "center", justify = "center", style = { padding = { top = 2 } },
-			ui.icon { `app-agent-{row.agent}`, size = if row.agent == "watching" then 14 else 10, spin = row.agent == "working", style = { color = AGENT[row.agent] } },
+			ui.icon { `app-agent-{row.agent}`, size = 10, spin = row.agent == "working", style = { color = AGENT[row.agent] } },
 		},
 		ui.row { grow = true, ui.text { row.name, size = SIZE, weight = "medium", truncate = true, style = { color = if parked then COLOR.parked else COLOR.title } } },
 		-- With the row's own gap, a long name stops 24px short of the project.
-		ui.row { shrink = false, style = { padding = { left = 18.5 } }, ui.text { row.project, size = SMALL, style = { color = if parked then COLOR.parked else COLOR.quiet } } },
+		ui.row { shrink = false, style = { padding = { left = 12.5 } }, ui.text { row.project, size = SMALL, style = { color = if parked then COLOR.parked else COLOR.quiet } } },
 	})
-	if row.pulls then table.insert(item, pulls { theme = THEME, counts = row.pulls, size = SMALL, color = if parked then COLOR.parked else nil, indent = 18.5 }) end
+	if row.pulls then table.insert(item, pulls { theme = THEME, counts = row.pulls, size = SMALL, color = if parked then COLOR.parked else nil, indent = 24.5 }) end
 	local spot = state.spot
 	if spot and spot.target == row.id then
 		table.insert(item, drop_line(spot.depth, level, if spot.place == "before" then "top" else "bottom"))
