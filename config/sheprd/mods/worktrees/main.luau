@@ -103,7 +103,7 @@ local function drop_line(level, own, edge)
 	return ui.row { float = { left = 8 + (level - own) * STEP - INSET, right = 8, [edge] = -GAP / 2 - 1 }, height = 2, style = { background = COLOR.drop, radius = 1 } }
 end
 
--- The menu a right-click opens. More opens Sheprd's own, with everything else.
+-- The menu a right-click opens, in place of Sheprd's own.
 local function actions(row)
 	local parked = row.agent == "parked"
 	return ui.row {
@@ -115,8 +115,6 @@ local function actions(row)
 				{ id = "park", label = if parked then "Unpark" else "Park", icon = if parked then "play" else "circle-parking" },
 				{ id = "rename_workspace", label = "Rename", icon = "pencil" },
 				{ id = "close_workspace", label = "Close", icon = "x" },
-				"separator",
-				{ id = "more", label = "More…", icon = "ellipsis" },
 			} },
 			ui.row { width = 1, height = 1, shrink = false },
 		},
@@ -262,7 +260,6 @@ local function pick(state, choice)
 	state.menu = nil
 	if not find(state.rows, id) then return state end
 	if choice == "park" then return park(state, find(state.rows, id)) end
-	if choice == "more" then return state, { { to = "provider:sheprd", msg = { menu = "workspace", workspace = id } } } end
 	local there = state.seen == id
 	for _, sent in state.sent do there = there and sent == id end
 	if there then return state, { { to = "provider:sheprd", msg = { command = choice } } } end
