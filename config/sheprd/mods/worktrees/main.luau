@@ -9,8 +9,8 @@ local SIZE = 17
 local SMALL, LINE = SIZE - 2, SIZE + 6
 -- How far a row's highlight starts in, to sit midway between its parent's line and its 10px icon.
 local INSET = 15 - (STEP + 5) / 2
--- Space inside a row above and below its text, between rows, and above a new group.
-local PAD, GAP, GROUP = 9, 3, 17
+-- Space inside a row above and below its text, and between rows.
+local PAD, GAP = 8, 2
 -- The same faint wash marks the hovered row, in style.luau.
 local ROW = "#8088a81c"
 local THEME, COLOR, AGENT = {}, {}, {}
@@ -102,12 +102,11 @@ local function drop_line(level, own, edge)
 	return ui.row { float = { left = 8 + (level - own) * STEP - INSET, right = 8, [edge] = -GAP / 2 - 1 }, height = 2, style = { background = COLOR.drop, radius = 1 } }
 end
 
-local function draw(state, row, index)
+local function draw(state, row)
 	local rows = state.rows
 	local level = depth(rows, row)
 	local parked = row.agent == "parked"
 	local kids = children(rows, row.id)
-	local above = rows[index - 1]
 	local item: any = {
 		key = row.id,
 		class = "tree-row",
@@ -121,7 +120,7 @@ local function draw(state, row, index)
 			gap = 4, radius = 8,
 			background = if state.focused == row.id then ROW else nil,
 			padding = { left = 8 - INSET, right = 10, top = PAD, bottom = PAD },
-			margin = { left = level * STEP + INSET, top = if level == 0 and above and (above.parent or #kids > 0) then GROUP else GAP },
+			margin = { left = level * STEP + INSET, top = GAP },
 			opacity = if state.carried == row.id then 0.35 else 1,
 		},
 	}
@@ -305,10 +304,23 @@ return mod {
 	view = function(state, app)
 		follow_theme(app.sheprd_theme or {})
 		local items = {}
-		for index, row in state.rows do table.insert(items, draw(state, row, index)) end
+		for _, row in state.rows do table.insert(items, draw(state, row)) end
 		return ui.column {
 			grow = true, gap = "none",
-			ui.column { grow = true, scroll = true, gap = "none", style = { padding = { x = 8, y = 4 } }, table.unpack(items) },
+			-- Titled as Sheprd's own list is, and lined up with the icons.
+			ui.row {
+				height = 34, shrink = false, align = "center",
+				style = { gap = 8, padding = { left = 18, right = 14 }, border = "bottom", border_color = THEME.active },
+				ui.icon { "layout-grid", size = 16, style = { color = COLOR.quiet } },
+				ui.row { grow = true, ui.text { "Workspaces", size = SMALL - 1, weight = "bold", style = { color = COLOR.title } } },
+				ui.row {
+					class = "tree-button", width = 24, height = 24, shrink = false, align = "center", justify = "center",
+					style = { radius = 5 }, cursor = "pointer", tooltip = "Hide the sidebar",
+					msg = { command = "toggle_sidebar" }, to = "provider:sheprd",
+					ui.icon { "app-panel-left", size = 16, style = { color = COLOR.quiet } },
+				},
+			},
+			ui.column { grow = true, scroll = true, gap = "none", style = { padding = { left = 8, right = 8, top = 8, bottom = 4 } }, table.unpack(items) },
 		}
 	end,
 }

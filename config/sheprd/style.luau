@@ -1,4 +1,4 @@
--- Sheprd's own stylesheet from v20261220.350, with three additions: animation_speed, .tree-row:hover
+-- Sheprd's own stylesheet from v20261220.350, with three additions: animation_speed, .tree-*:hover
 -- and the carry opacity. Redo them on a newer copy when Sheprd's changes.
 -- Rows answer the pointer as Sheprd's do. How a selected row is marked
 -- depends on the sidebar layout, so `sheprd-row` draws it from
@@ -51,6 +51,7 @@ return style {
 		-- Live Window Layout Switcher, Cmd-drag pane moves & Moonframe Layout Mods
 		-- The sidebar's rows. Selected ones get the same color in mods/worktrees.
 		[".tree-row:hover"] = { background = "#8088a81c" },
+		[".tree-button:hover"] = { background = "#8088a81c" },
 		carry = {
 			opacity = 0,
 			background = "card/90",

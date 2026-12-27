@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Checks the sidebar's rules for moving, ordering and switching, without opening a window.
+# Checks the sidebar's rules for moving, ordering and switching, and that Sheprd accepts how it's
+# drawn, without opening a window.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 dir="$(mktemp -d)/tree-logic"; mkdir -p "$dir"
@@ -55,3 +56,8 @@ return sheprd.mod({ watch = {}, init = function() return {} end, view = function
 LUAU
 } > "$dir/main.luau"
 /Applications/Sheprd.app/Contents/MacOS/sheprd mod check "$dir"
+# Everything Sheprd would write goes to a throwaway home.
+home="$(mktemp -d)"; mkdir -p "$home"/{home,config,state,cache,data}
+ln -s "$(cd "$here/../.." && pwd)" "$home/config/sheprd"
+env -i HOME="$home/home" XDG_CONFIG_HOME="$home/config" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" \
+	XDG_DATA_HOME="$home/data" PATH=/usr/bin:/bin /Applications/Sheprd.app/Contents/MacOS/sheprd --check | cut -c1-120
