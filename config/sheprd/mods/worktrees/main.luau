@@ -61,37 +61,41 @@ local function under(rows, row, id)
 	return false
 end
 
--- Whether `row` may sit under `parent`: anywhere but under itself or one of its own.
-local function fits(rows, row, parent)
-	return parent == nil or (parent.id ~= row.id and not under(rows, parent, row.id))
+-- The rows without the carried one and everything under it, and those on their own.
+local function lift(rows, id)
+	local rest, moving = {}, {}
+	for _, row in rows do
+		table.insert(if row.id == id or under(rows, row, id) then moving else rest, row)
+	end
+	return rest, moving
 end
 
--- Where a row dropped on `target` would land: before it, after it, or as its
--- first child when the pointer is to the right of its name.
-local function landing(rows, carried, target, x, y)
-	if not carried or not target or carried.id == target.id then return nil end
-	local parent = if target.parent then find(rows, target.parent) else nil
-	local place = if y < 0.5 then "before" else "after"
-	if place == "after" and (x > 0.45 or #children(rows, target.id) > 0) then
-		parent, place = target, "inside"
+-- Where a row dropped on `target` would land: in the gap above or below it, as its sibling. `shift` is
+-- how many levels further in (or out, below zero) the pointer has moved since the row was picked up.
+-- The rows around the gap limit how deep it can go.
+local function landing(rows, carried, target, y, shift)
+	if not carried or not target or under(rows, target, carried.id) then return nil end
+	local rest = lift(rows, carried.id)
+	local place, gap = if y < 0.5 then "before" else "after", nil
+	if target.id == carried.id then
+		-- Over itself, it stays where it is and only changes level.
+		gap, place = table.find(rows, carried), "after"
+	else
+		gap = table.find(rest, target) + (if place == "after" then 1 else 0)
 	end
-	if not fits(rows, carried, parent) then return nil end
-	return { target = target.id, place = place, parent = parent and parent.id, depth = if parent then depth(rows, parent) + 1 else 0 }
+	local above, below = rest[gap - 1], rest[gap]
+	local level = math.max(math.min(depth(rows, target) + shift, if above then depth(rows, above) + 1 else 0), if below then depth(rows, below) else 0)
+	local parent = above
+	while parent and depth(rows, parent) >= level do parent = if parent.parent then find(rows, parent.parent) else nil end
+	return { target = target.id, place = place, gap = gap, parent = parent and parent.id, depth = level }
 end
 
 local function move(rows, carried, spot)
-	local moving, rest = {}, {}
-	for _, row in rows do
-		table.insert(if row.id == carried or under(rows, row, carried) then moving else rest, row)
-	end
+	local rest, moving = lift(rows, carried)
 	moving[1].parent = spot.parent
-	local _, at = find(rest, spot.target)
-	if not at then return rows end
-	if spot.place == "after" then
-		while rest[at + 1] and under(rest, rest[at + 1], spot.target) do at += 1 end
-	end
-	local offset = if spot.place == "before" then at - 1 else at
-	for index, row in moving do table.insert(rest, offset + index, row) end
+	-- A workspace may have closed since `spot` was worked out.
+	local gap = math.min(spot.gap, #rest + 1)
+	for index, row in moving do table.insert(rest, gap + index - 1, row) end
 	return rest
 end
 
@@ -135,6 +139,7 @@ local function draw(state, row)
 		context = { open_menu = row.id },
 		carry = { workspace = row.id },
 		accept = { over = row.id },
+		carry_end = { dropped = true },
 		style = {
 			gap = 2, radius = 8,
 			background = if state.focused == row.id then ROW else nil,
@@ -338,12 +343,19 @@ return mod {
 			return pick(state, msg.pick)
 		elseif msg.focus then
 			return focus(state, msg.focus)
+		elseif msg.dropped then
+			state.carried, state.from, state.spot = nil, nil, nil
+			return state
 		elseif msg.over then
 			local id = msg.carry and msg.carry.workspace
 			local carried = id and find(state.rows, id)
 			if msg.phase == "over" then
-				state.carried = id
-				state.spot = landing(state.rows, carried, find(state.rows, msg.over), msg.x or 0, msg.y or 0)
+				local target = find(state.rows, msg.over)
+				if not carried or not target then return end
+				-- The pointer's place across the list. A level takes a full step, so a drag can wander a little.
+				local x = depth(state.rows, target) * STEP + msg.x * msg.width
+				state.carried, state.from = id, state.from or x
+				state.spot = landing(state.rows, carried, target, msg.y, (math.modf((x - state.from) / STEP)))
 			else
 				local sends = {}
 				if msg.phase == "drop" and state.spot and carried then
@@ -353,7 +365,7 @@ return mod {
 						sends = saved_parent(carried)
 					end
 				end
-				state.carried, state.spot = nil, nil
+				state.spot = nil
 				return state, sends
 			end
 		end
