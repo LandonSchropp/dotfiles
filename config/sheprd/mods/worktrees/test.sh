@@ -15,39 +15,70 @@ local function sample()
 	}
 end
 LUAU
-	sed -n '/^local function find/,/^local function guide/p' "$here/main.luau" | sed '$d'
+	sed -n '/^local STEP/,/^local THEME/p' "$here/main.luau" | sed '$d'
+	sed -n '/^local function find/,/^-- The menu a right-click opens/p' "$here/main.luau" | sed '$d'
 	sed -n '/^-- Which icon a row shows/,/^return mod/p' "$here/main.luau" | sed '$d'
+	echo 'local mod = {'
+	sed -n '/^	update = function/,/^	end,$/p' "$here/main.luau"
+	echo '}'
 	cat <<'LUAU'
 local function order(rows) local ids = {} for _, r in rows do table.insert(ids, r.id) end return table.concat(ids, " ") end
-local function drop(rows, id, target, y, shift)
-	local spot = landing(rows, find(rows, id), find(rows, target), y, shift)
-	return spot and move(rows, id, spot)
-end
--- Dragging.
-local rows = drop(sample(), "status", "rules", 0.9, 0)
-assert(find(rows, "status").parent == "editor", "drops beside a row")
-rows = drop(sample(), "status", "rules", 0.9, 1)
-assert(find(rows, "status").parent == "rules", "further in, drops under it")
-rows = drop(sample(), "status", "signing", 0.9, -1)
-assert(find(rows, "status").parent == "editor" and order(rows) == "editor sheprd grouping signing status rules budget", "further out, drops beside its parent")
-rows = drop(sample(), "status", "signing", 0.9, -5)
-assert(find(rows, "status").parent == "editor", "can't split the rows below from their parent")
-rows = drop(sample(), "status", "sheprd", 0.9, 0)
-assert(find(rows, "status").parent == "sheprd" and rows[3].id == "status", "just below a parent, comes first under it")
-rows = drop(sample(), "status", "editor", 0.1, 3)
+local TALL = height({})
+local function drop(rows, id, dx, dy) return move(rows, id, landing(rows, id, dx, dy)) end
+-- Dragging. Each row is TALL and a level is STEP wide.
+local rows = drop(sample(), "status", 0, 0)
+assert(order(rows) == order(sample()) and find(rows, "status").parent == nil, "picking up and letting go changes nothing")
+rows = drop(sample(), "status", 5, -TALL * 0.4)
+assert(order(rows) == order(sample()), "nor does a small move")
+rows = drop(sample(), "status", 0, -TALL * 0.6)
+assert(order(rows) == "editor sheprd grouping signing rules status budget", "swaps once it's halfway past a row")
+assert(find(rows, "status").parent == nil, "keeps its level where it can")
+rows = drop(sample(), "status", STEP, -TALL)
+assert(find(rows, "status").parent == "editor", "further in, goes under the parent above")
+rows = drop(sample(), "status", STEP * 2, -TALL)
+assert(find(rows, "status").parent == "rules", "and further still, under the row above")
+rows = drop(sample(), "status", 0, -TALL * 2)
+assert(find(rows, "status").parent == "editor" and order(rows) == "editor sheprd grouping signing status rules budget", "between children, becomes one")
+rows = drop(sample(), "status", STEP, -TALL * 6)
 assert(rows[1].id == "status" and find(rows, "status").parent == nil, "the first row has nothing to go under")
-rows = drop(sample(), "rules", "rules", 0.5, 1)
-assert(find(rows, "rules").parent == "sheprd" and order(rows) == order(sample()), "changes level in place")
-rows = drop(sample(), "rules", "rules", 0.5, -1)
+rows = drop(sample(), "signing", -STEP, 0)
+assert(find(rows, "signing").parent == "editor" and order(rows) == order(sample()), "sideways changes only its level")
+rows = drop(sample(), "rules", -STEP, 0)
 assert(find(rows, "rules").parent == nil, "and out of its parent")
-rows = drop(sample(), "sheprd", "status", 0.9, 0)
-assert(order(rows) == "editor rules budget status sheprd grouping signing", "carries what's nested under it")
-assert(find(rows, "sheprd").parent == nil, "can lose its parent")
-assert(drop(sample(), "sheprd", "signing", 0.9, 0) == nil, "not under itself")
+rows = drop(sample(), "sheprd", -STEP, TALL * 9)
+assert(order(rows) == "editor rules budget status sheprd grouping signing" and find(rows, "sheprd").parent == nil, "carries what's nested under it")
+assert(find(rows, "signing").parent == "sheprd", "which stays nested")
+-- The same drag always lands in the same place, whatever it passed on the way.
 rows = sample()
-local spot = landing(rows, find(rows, "rules"), find(rows, "status"), 0.9, 0)
+local spot = landing(rows, "rules", 0, TALL * 2)
 table.remove(rows)
 assert(#move(rows, "rules", spot) == 6, "survives a workspace closing during a drag")
+-- A whole drag, as Sheprd reports it: moved, let go, and then settled.
+state = { rows = sample(), sent = {} }
+local function drag(phase, x, y) return mod.update(state, { dragged = true, phase = phase, carry = { workspace = "status" }, x = x / 300, y = y / 400, width = 300, height = 400 }) end
+drag("over", 100, 260)
+drag("over", 100 + STEP, 260 - TALL)
+local _, sends = drag("drop", 100 + STEP, 260 - TALL)
+assert(find(state.rows, "status").parent == "editor" and sends[1].msg.settled == state.settled and sends[2].msg.parent == "editor", "saves the new parent")
+assert(state.carried == "status" and mod.update(state, { dropped = true }) == nil, "still gliding")
+mod.update(state, { topic = "provider/tree_data", value = { settled = 5, workspaces = state.rows } })
+assert(state.carried == "status", "someone else's answer doesn't end it")
+mod.update(state, { topic = "provider/tree_data", value = { settled = state.settled, workspaces = state.rows } })
+assert(state.carried == "status" and state.landed, "the row is back, under its copy")
+mod.update(state, { topic = "provider/tree_data", value = { settled = state.settled, workspaces = state.rows } })
+assert(state.carried == nil and state.spot == nil and state.settled == nil and state.landed == nil and find(state.rows, "status").parent == "editor", "back to the plain list")
+state = { rows = sample(), sent = {} }
+drag("over", 100, 260)
+drag("over", 100, 390)
+assert(state.y == TALL * 6, "stops at the last place it could land")
+drag("over", 100, -300)
+assert(state.y == 0, "and at the first")
+drag("over", 100, 40)
+mod.update(state, { dropped = true })
+assert(order(state.rows) == order(sample()) and state.settled and state.spot.gap == 7, "let go outside the list, goes back")
+drag("over", 100, 200)
+assert(state.settled == nil and state.carried == "status", "can be picked up again right away")
+state = nil
 -- What Herdr reports.
 rows = refresh({ { id = "b" }, { id = "a" } }, { { id = "a" }, { id = "b" }, { id = "c", parent = "b" }, { id = "d", parent = "gone" } })
 assert(order(rows) == "b c a d", "keeps the order, with new rows last or under their parent")
@@ -100,6 +131,24 @@ LUAU
 /Applications/Sheprd.app/Contents/MacOS/sheprd mod check "$dir"
 # Everything Sheprd would write goes to a throwaway home.
 home="$(mktemp -d)"; mkdir -p "$home"/{home,config,state,cache,data}
+check() {
+	env -i HOME="$home/home" XDG_CONFIG_HOME="$home/config" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" \
+		XDG_DATA_HOME="$home/data" PATH=/usr/bin:/bin /Applications/Sheprd.app/Contents/MacOS/sheprd --check 2>&1 | cut -c1-300 | tee "$home/result"
+	grep -q '^ok' "$home/result"
+}
+# First a copy that starts in the middle of a drag, which nothing else would draw.
+cp -RL "$here/../.." "$home/config/sheprd"
+awk '{ print } /^\tinit = function\(saved\)$/ { print "\t\tdo return { rows = { { id = \"a\", name = \"a\", project = \"p\", agent = \"idle\" }, { id = \"b\", name = \"b\", project = \"p\", agent = \"idle\", parent = \"a\", pulls = { ready = 1 } }, { id = \"c\", name = \"c\", project = \"p\", agent = \"idle\", parent = \"b\" } }, sent = {}, carried = \"b\", spot = { gap = 2, depth = 0 }, slid = true, y = 30 } end" }' \
+	"$here/main.luau" > "$home/config/sheprd/mods/worktrees/main.luau"
+grep -q 'carried = "b"' "$home/config/sheprd/mods/worktrees/main.luau"
+check
+# And one where it has just been let go.
+sed -i '' 's/slid = true, y = 30/slid = true, y = 30, settled = 1/' "$home/config/sheprd/mods/worktrees/main.luau"
+grep -q 'settled = 1 }' "$home/config/sheprd/mods/worktrees/main.luau"
+check
+sed -i '' 's/settled = 1 }/settled = 1, landed = true }/' "$home/config/sheprd/mods/worktrees/main.luau"
+grep -q 'landed = true }' "$home/config/sheprd/mods/worktrees/main.luau"
+check
+rm -r "$home/config/sheprd"
 ln -s "$(cd "$here/../.." && pwd)" "$home/config/sheprd"
-env -i HOME="$home/home" XDG_CONFIG_HOME="$home/config" XDG_STATE_HOME="$home/state" XDG_CACHE_HOME="$home/cache" \
-	XDG_DATA_HOME="$home/data" PATH=/usr/bin:/bin /Applications/Sheprd.app/Contents/MacOS/sheprd --check | cut -c1-120
+check

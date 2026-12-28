@@ -6,14 +6,22 @@ home="/Users/$(id -un)"
 export HERDR_SOCKET_PATH="${TREE_DATA_SOCKET:-$home/.config/herdr/herdr.sock}"
 herdr=/opt/homebrew/bin/herdr
 
-# Runs what the sidebar asked for: { nest, parent }, { nest } to clear the parent, or { park, on }.
+# Runs what the sidebar asked for: { nest, parent }, { nest } to clear the parent, or { park, on }. It also
+# answers { settled } with the same number, once a row that was let go has had time to glide into place.
+settled=null
 ask() {
 	local command id parent args
 	IFS=$'\t' read -r command id parent < <(/usr/bin/jq -r '.message |
 		if .park then [(if .on then "park" else "unpark" end), .park, ""]
+		elif .settled then ["settled", (.settled | tostring), ""]
 		elif .nest then [(if .parent then "nest" else "unnest" end), .nest, .parent // ""]
 		else empty end | @tsv' <<< "$1" 2> /dev/null)
 	[[ "$id" =~ ^[A-Za-z0-9]+$ && "$parent" =~ ^[A-Za-z0-9]*$ ]] || return
+	if [ "$command" = settled ]; then
+		# Much longer than the glide, since nothing is waiting for it.
+		{ sleep 0.6; echo "settled $id"; } >&3 &
+		return
+	fi
 	args=("$command" --workspace "$id")
 	[ "$command" = nest ] && args+=(--parent "$parent")
 	env -i HOME="$home" PATH="$home/.local/bin:/opt/homebrew/bin:/usr/bin:/bin" HERDR_SOCKET_PATH="$HERDR_SOCKET_PATH" \
@@ -40,8 +48,8 @@ done >&3 &
 
 last=""
 while true; do
-	now="$(/usr/bin/jq -nc --slurpfile spaces <("$herdr" workspace list) '
-		{ workspaces: [
+	now="$(/usr/bin/jq -nc --argjson settled "$settled" --slurpfile spaces <("$herdr" workspace list) '
+		{ settled: $settled, workspaces: [
 			$spaces[0].result.workspaces | sort_by(.number)[] | (.tokens // {}) as $t |
 			{
 				id: .workspace_id, name: .label, focused,
@@ -63,6 +71,7 @@ while true; do
 		case "$line" in
 			quit) exit 0 ;;
 			"ask "*) ask "${line#ask }"; last="" ;;
+			"settled "*) settled="${line#settled }" ;;
 		esac
 		wait=0.03
 	done

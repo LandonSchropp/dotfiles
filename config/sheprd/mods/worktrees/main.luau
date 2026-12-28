@@ -70,24 +70,38 @@ local function lift(rows, id)
 	return rest, moving
 end
 
--- Where a row dropped on `target` would land: in the gap above or below it, as its sibling. `shift` is
--- how many levels further in (or out, below zero) the pointer has moved since the row was picked up.
--- The rows around the gap limit how deep it can go.
-local function landing(rows, carried, target, y, shift)
-	if not carried or not target or under(rows, target, carried.id) then return nil end
-	local rest = lift(rows, carried.id)
-	local place, gap = if y < 0.5 then "before" else "after", nil
-	if target.id == carried.id then
-		-- Over itself, it stays where it is and only changes level.
-		gap, place = table.find(rows, carried), "after"
-	else
-		gap = table.find(rest, target) + (if place == "after" then 1 else 0)
+-- How tall a row is, with the space above it. Pull requests that wrap onto a second line make it taller
+-- than this, so rows below one move a little early or late during a drag.
+local function height(row) return GAP + PAD * 2 + LINE + (if row.pulls then 20 else 0) end
+
+-- How far down the list a row starts.
+local function top(rows, id)
+	local y = 0
+	for _, row in rows do
+		if row.id == id then return y end
+		y += height(row)
 	end
+	return nil
+end
+
+-- Where the row being dragged would land once it has moved `dx` and `dy` pixels. Only those decide it, never
+-- which row is under the pointer, since the rows slide around during a drag. It takes the gap whose place is
+-- nearest, counted without the carried rows, and the level nearest that the rows around that gap allow.
+local function landing(rows, id, dx, dy)
+	local rest, carried = lift(rows, id), find(rows, id)
+	local y, gap, nearest, start = 0, 1, math.huge, top(rows, id) + dy
+	for index = 1, #rest + 1 do
+		local far = math.abs(y - start)
+		if far < nearest then gap, nearest = index, far end
+		if rest[index] then y += height(rest[index]) end
+	end
+	-- A drag can wander 16 pixels before the level changes.
+	local shift = math.sign(dx) * ((math.abs(dx) + STEP - 16) // STEP)
 	local above, below = rest[gap - 1], rest[gap]
-	local level = math.max(math.min(depth(rows, target) + shift, if above then depth(rows, above) + 1 else 0), if below then depth(rows, below) else 0)
+	local level = math.max(math.min(depth(rows, carried) + shift, if above then depth(rows, above) + 1 else 0), if below then depth(rows, below) else 0)
 	local parent = above
 	while parent and depth(rows, parent) >= level do parent = if parent.parent then find(rows, parent.parent) else nil end
-	return { target = target.id, place = place, gap = gap, parent = parent and parent.id, depth = level }
+	return { gap = gap, parent = parent and parent.id, depth = level }
 end
 
 local function move(rows, carried, spot)
@@ -99,12 +113,11 @@ local function move(rows, carried, spot)
 	return rest
 end
 
-local function guide(level, own, top, bottom)
-	return ui.row { float = { left = 15 + (level - own) * STEP - INSET, top = top, bottom = bottom }, width = 1, style = { background = COLOR.line } }
-end
-
-local function drop_line(level, own, edge)
-	return ui.row { float = { left = 8 + (level - own) * STEP - INSET, right = 8, [edge] = -GAP / 2 - 1 }, height = 2, style = { background = COLOR.drop, radius = 1 } }
+-- Ends a drag. The carried rows glide into place, and the list stays as it is during a drag until that's
+-- over. Nothing here can tell when, so tree_data answers with the same number a moment later.
+local function release(state)
+	state.from, state.settled, state.slid, state.raised, state.y = nil, math.random(1e9), true, false, top(state.rows, state.carried)
+	return { to = "provider:tree_data", msg = { settled = state.settled } }
 end
 
 -- The menu a right-click opens, in place of Sheprd's own.
@@ -127,9 +140,9 @@ end
 
 local function draw(state, row)
 	local rows = state.rows
-	local level = depth(rows, row)
+	-- A dragged row is drawn from its own level.
+	local level, base = depth(rows, row), state.base or 0
 	local parked = row.agent == "parked"
-	local kids = children(rows, row.id)
 	local item: any = {
 		key = row.id,
 		class = "tree-row",
@@ -137,27 +150,15 @@ local function draw(state, row)
 		shrink = false, cursor = "pointer",
 		msg = { focus = row.id },
 		context = { open_menu = row.id },
-		carry = { workspace = row.id },
-		accept = { over = row.id },
-		carry_end = { dropped = true },
 		style = {
 			gap = 2, radius = 8,
-			background = if state.focused == row.id then ROW else nil,
+			background = if state.focused == row.id or state.held == row.id then ROW else nil,
 			padding = { left = 8 - INSET, right = 10, top = PAD, bottom = PAD },
-			margin = { left = level * STEP + INSET, top = GAP },
-			opacity = if state.carried == row.id then 0.35 else 1,
+			margin = { left = (level - base) * STEP + INSET, top = GAP },
 		},
 	}
-	-- A line for each ancestor, which ends at the last row nested anywhere under it.
-	local walk, last = row, #kids == 0
-	for at = level - 1, 0, -1 do
-		local siblings = children(rows, walk.parent)
-		last = last and siblings[#siblings].id == walk.id
-		table.insert(item, guide(at, level, -GAP, if last then PAD else 0))
-		walk = find(rows, walk.parent)
-	end
-	-- Its own line starts 8px below the icon.
-	if #kids > 0 then table.insert(item, guide(level, level, PAD + LINE + 2.5, 0)) end
+	-- What's picked up to drag the row. Moonframe dims that, so it's an empty layer and not the row itself.
+	table.insert(item, ui.row { float = "fill", carry = { workspace = row.id }, carry_end = { dropped = true } })
 	table.insert(item, ui.row {
 		-- The gap lines the name up with the icons nested under it.
 		align = "center", height = LINE, style = { gap = 9.5 },
@@ -171,11 +172,87 @@ local function draw(state, row)
 	})
 	if row.pulls then table.insert(item, pulls { theme = THEME, counts = row.pulls, size = SIZE - 3, color = if parked then COLOR.parked else nil, indent = 22.5 }) end
 	if state.menu == row.id then table.insert(item, actions(row)) end
-	local spot = state.spot
-	if spot and spot.target == row.id then
-		table.insert(item, drop_line(spot.depth, level, if spot.place == "before" then "top" else "bottom"))
-	end
 	return ui.column(item)
+end
+
+-- An empty space whose size eases to its next one when its state, `name`, changes. The key is on a box around it:
+-- Moonframe also plays keyed things with a transition in and out, which these must not do.
+local function space(key, name, size, transition)
+	size.transition = transition
+	return ui.column { key = key, shrink = false, gap = "none", ui.column { state = name, shrink = false, style = size } }
+end
+
+-- Adds a parent's children to `items`, or the top level's when there's no parent. There's a gap before each one
+-- and after the last. During a drag, the one where the carried rows would land is open. As it closes and the
+-- next opens, the rows between them slide past.
+local family
+local function nest(items, state, parent)
+	local last = ""
+	local function gap()
+		local spot = state.landing
+		local open = spot and spot.parent == parent and spot.after == last
+		-- Picking a row up and letting it go swap it for a gap of the same height, so those don't animate.
+		table.insert(items, space("gap-" .. last, if open then "open" else "closed", { height = if open then spot.height else 0 }, if spot and spot.slid then "fade 90ms ease-out" else nil))
+	end
+	for _, row in state.rows do
+		if row.parent == parent then
+			gap()
+			table.insert(items, family(state, row))
+			last = row.id
+		end
+	end
+	gap()
+	return items
+end
+
+-- A row and everything nested under it, with one line down to the last of them.
+family = function(state, row)
+	local items: any = { key = row.id, shrink = false, gap = "none" }
+	if #children(state.rows, row.id) > 0 or (state.landing and state.landing.parent == row.id) then
+		table.insert(items, ui.row {
+			-- It starts 8px below the icon.
+			float = { left = 15 + (depth(state.rows, row) - (state.base or 0)) * STEP, top = GAP + PAD + LINE + 2.5, bottom = PAD },
+			width = 1, style = { background = COLOR.line },
+		})
+	end
+	table.insert(items, draw(state, row))
+	return ui.column(nest(items, state, row.id))
+end
+
+-- The list. During a drag, the carried rows follow the pointer over the others.
+local function list(state)
+	local spot, carried = state.spot, find(state.rows, state.carried)
+	if not spot or not carried then return nest({}, state, nil) end
+	local rest, moving = lift(state.rows, state.carried)
+	local landing = { parent = spot.parent, after = "", height = 0, slid = state.slid }
+	for index, row in rest do
+		if index < spot.gap and row.parent == spot.parent then landing.after = row.id end
+	end
+	for _, row in moving do landing.height += height(row) end
+	-- Once they've landed, the real rows are there too, underneath.
+	local items = nest({}, if state.landed then state else { rows = rest, focused = state.focused, landing = landing }, nil)
+	table.insert(items, ui.column {
+		key = "held", gap = "none", float = { top = 0, left = 0, right = 0 },
+		-- What holds them up, since a height can animate and a position can't.
+		space("height", if state.settled then "settled" else "held", { height = state.y }, if state.settled then "fade 50ms ease-out" else nil),
+		ui.row {
+			key = "rows", gap = "none", align = "start",
+			space("level", tostring(spot.depth), { width = spot.depth * STEP }, "fade 90ms ease-out"),
+			ui.column {
+				key = "copies", grow = true, gap = "none",
+				-- The shadow is a layer of its own behind them, since opacity can animate and a shadow can't.
+				ui.row {
+					float = "fill", state = if state.raised then "raised" else "flat",
+					style = { radius = 8, shadow = "0 6px 20px #00000059", opacity = if state.raised then 1 else 0, transition = "fade 50ms ease-out" },
+				},
+				ui.column {
+					gap = "none", style = { background = THEME.sidebar, radius = 8 },
+					family({ rows = state.rows, focused = state.focused, held = if state.settled then nil else state.carried, base = depth(state.rows, carried) }, carried),
+				},
+			},
+		},
+	})
+	return items
 end
 
 -- Which icon a row shows. `live` is the agent's status as Sheprd last told it, which comes sooner
@@ -313,6 +390,16 @@ return mod {
 		if type(msg) ~= "table" then return end
 		if msg.topic == "provider/tree_data" then
 			if not msg.value then return end
+			local sends = {}
+			if state.settled and msg.value.settled == state.settled then
+				if state.landed then
+					state.carried, state.spot, state.settled, state.slid, state.landed = nil, nil, nil, nil, nil
+				else
+					-- The copies that glided here stay a moment longer, so the rows never blink.
+					state.landed, state.settled = true, state.settled + 1
+					sends = { { to = "provider:tree_data", msg = { settled = state.settled } } }
+				end
+			end
 			state.rows = refresh(state.rows, msg.value.workspaces, state.live)
 			if not find(state.rows, state.focused) then
 				state.focused = nil
@@ -320,7 +407,7 @@ return mod {
 					if row.focused then state.focused = row.id end
 				end
 			end
-			return state
+			return state, sends
 		elseif msg.topic == "provider/sheprd" then
 			-- Follows Sheprd wherever it goes, such as from a shortcut or the palette, and shows each
 			-- agent's status as soon as it changes.
@@ -344,36 +431,39 @@ return mod {
 		elseif msg.focus then
 			return focus(state, msg.focus)
 		elseif msg.dropped then
-			state.carried, state.from, state.spot = nil, nil, nil
-			return state
-		elseif msg.over then
+			-- Let go outside the list, or cancelled, so it goes back.
+			if not state.spot or state.settled or not find(state.rows, state.carried) then return end
+			state.spot = landing(state.rows, state.carried, 0, 0)
+			return state, { release(state) }
+		elseif msg.dragged then
 			local id = msg.carry and msg.carry.workspace
 			local carried = id and find(state.rows, id)
-			if msg.phase == "over" then
-				local target = find(state.rows, msg.over)
-				if not carried or not target then return end
-				-- The pointer's place across the list. A level takes a full step, so a drag can wander a little.
-				local x = depth(state.rows, target) * STEP + msg.x * msg.width
-				state.carried, state.from = id, state.from or x
-				state.spot = landing(state.rows, carried, target, msg.y, (math.modf((x - state.from) / STEP)))
-			else
-				local sends = {}
-				if msg.phase == "drop" and state.spot and carried then
-					local before = carried.parent
-					state.rows = move(state.rows, id, state.spot)
-					if carried.parent ~= before then
-						sends = saved_parent(carried)
-					end
-				end
-				state.spot = nil
+			if not carried or msg.phase == "leave" then return end
+			if msg.phase == "drop" then
+				if not state.spot or state.settled then return end
+				local before = carried.parent
+				state.rows = move(state.rows, id, state.spot)
+				local sends = if carried.parent ~= before then saved_parent(carried) else {}
+				table.insert(sends, 1, release(state))
 				return state, sends
 			end
+			-- Picked up again before the last one was tidied away.
+			if state.settled then state.spot, state.settled, state.slid, state.landed = nil, nil, nil, nil end
+			local x, y = msg.x * msg.width, msg.y * msg.height
+			state.carried, state.from = id, state.from or { x = x, y = y }
+			local spot = landing(state.rows, id, x - state.from.x, y - state.from.y)
+			-- Flat when it's first drawn, so that there's something for the shadow to fade in from.
+			state.raised = state.spot ~= nil
+			state.slid = state.slid or (state.spot ~= nil and state.spot.gap ~= spot.gap)
+			-- It only goes where it could land: from the top of the list to just below the other rows.
+			local lowest = 0
+			for _, row in lift(state.rows, id) do lowest += height(row) end
+			state.spot, state.y = spot, math.clamp(top(state.rows, id) + y - state.from.y, 0, lowest)
+			return state
 		end
 	end,
 	view = function(state, app)
 		follow_theme(app.sheprd_theme or {})
-		local items = {}
-		for _, row in state.rows do table.insert(items, draw(state, row)) end
 		return ui.column {
 			grow = true, gap = "none",
 			-- Titled as Sheprd's own list is, and lined up with the icons.
@@ -389,7 +479,11 @@ return mod {
 					ui.icon { "app-panel-left", size = 16, style = { color = COLOR.quiet } },
 				},
 			},
-			ui.column { grow = true, scroll = true, gap = "none", style = { padding = { left = 8, right = 8, top = 8, bottom = 4 } }, table.unpack(items) },
+			ui.column {
+				grow = true, scroll = true, gap = "none", style = { padding = { left = 8, right = 8, top = 8, bottom = 4 } },
+				-- Inside the part that scrolls, so a drag's position is its place in the list.
+				ui.column { grow = true, shrink = false, gap = "none", accept = { dragged = true }, table.unpack(list(state)) },
+			},
 		}
 	end,
 }
