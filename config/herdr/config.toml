@@ -30,6 +30,7 @@ name = "tokyo-night"
 auto_switch = false
 
 [ui]
+sidebar_collapsed_mode = "hidden"
 agent_panel_sort = "spaces"
 confirm_close = true
 show_agent_labels_on_pane_borders = false
