@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Claude Code's status line. It shows nothing in Claude, and saves the session's model, context and
-# limits for Sheprd's status bar, in a file named after its Herdr pane.
+# Saves a Claude session's model, context and limits for Sheprd's status bar, in a file named after its
+# Herdr pane. Reads them as JSON, in the shape Claude Code gives a status line.
 set -euo pipefail
 [[ "${HERDR_PANE_ID:-}" =~ ^[A-Za-z0-9:_-]+$ ]] || exit 0
-directory="${CLAUDE_SESSION_DIRECTORY:-$HOME/.local/state/claude-session}"
+directory="${SHEPRD_STATUS_BAR_DIRECTORY:-$HOME/.local/state/sheprd-status-bar}"
 mkdir -p "$directory"
 temporary="$(mktemp "$directory/.XXXXXX")"
 trap 'rm -f "$temporary"' EXIT

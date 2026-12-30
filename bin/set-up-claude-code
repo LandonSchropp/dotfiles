@@ -3,8 +3,9 @@
 set -euo pipefail
 
 # Installs the Claude Code skills and integrations rcup can't set up on its own: my own skills (a
-# plugin marketplace in a separate repository), the Hunk review skill (installed from GitHub) and
-# peon-ping sound notifications (installed from the Homebrew package defined in the Brewfile).
+# plugin marketplace in a separate repository), the mod that feeds Sheprd's status bar, the Hunk review
+# skill (installed from GitHub) and peon-ping sound notifications (installed from the Homebrew package
+# defined in the Brewfile).
 # Safe to run repeatedly.
 
 # Clone the agent-toolkit repository, which Claude's settings register as a plugin marketplace by
@@ -17,6 +18,11 @@ fi
 
 # The skill scripts import their dependencies, and node_modules isn't checked in.
 (cd "$agent_toolkit_directory" && bun install --frozen-lockfile)
+
+# Link the mod that feeds Sheprd's status bar. Claude loads any plugin in its skills folder, but not
+# one whose files are linked one by one, as rcup would.
+mkdir -p "$HOME/.claude/skills"
+ln -sfn "$HOME/.dotfiles/local/share/sheprd-status-bar" "$HOME/.claude/skills/sheprd-status-bar"
 
 # Set up peon-ping. The package itself is installed by set-up-homebrew via the Brewfile; this wires
 # up the sound packs and registers the Claude Code hooks.

@@ -1,0 +1,5 @@
+{
+  "name": "sheprd-status-bar",
+  "version": "0.1.0",
+  "description": "Saves this session's model, context and limits for Sheprd's status bar"
+}

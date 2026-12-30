@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints every Claude session's numbers and the account's limits as one line of JSON, whenever they
 # change. Stops once Sheprd closes its input.
-directory="${CLAUDE_SESSION_DIRECTORY:-/Users/$(id -un)/.local/state/claude-session}"
+directory="${SHEPRD_STATUS_BAR_DIRECTORY:-/Users/$(id -un)/.local/state/sheprd-status-bar}"
 mkdir -p "$directory"
 find "$directory" -name '*.json' -mtime +7 -delete
 

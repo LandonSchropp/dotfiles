@@ -1,5 +1,5 @@
-# What each Claude session's record.sh saved, for the status bar. It only reads those files, and
-# deletes the ones no session has touched for a week.
+# What local/share/sheprd-status-bar saved for each Claude session, for the status bar. It only
+# reads those files, and deletes the ones no session has touched for a week.
 kind = "process"
 command = ["/opt/homebrew/bin/bash", "sessions.sh"]
 start = "always"

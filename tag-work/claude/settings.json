@@ -189,11 +189,6 @@
       }
     ]
   },
-  "statusLine": {
-    "type": "command",
-    "command": "~/.config/sheprd/providers/claude_session/record.sh",
-    "padding": 0
-  },
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true,
     "playwright@claude-plugins-official": false,
