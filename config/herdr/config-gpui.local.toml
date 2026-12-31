@@ -31,6 +31,14 @@ padding_x = 6
 family = "JetBrainsMono Nerd Font Mono"
 size = 16.0
 
+[chat]
+layout = "quiet"
+# The side pane stays closed until its button in the chat's header is clicked.
+rail_starts_open = false
+message_effects = false
+wizz_shake = 0
+usage_suggestions = false
+
 # Keep the working icons moving on battery too.
 [power]
 still_motion = "never"
