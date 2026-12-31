@@ -68,3 +68,6 @@ workspace_picker = ""
 
 [sound]
 enabled = false
+
+[suggestions]
+enabled = false
