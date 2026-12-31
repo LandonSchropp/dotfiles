@@ -1,4 +1,4 @@
--- Sheprd's own stylesheet from v20261220.350, with three additions: animation_speed, .tree-*:hover
+-- Sheprd's own stylesheet from v20261228.525, with three additions: animation_speed, .tree-*:hover
 -- and the carry opacity. Redo them on a newer copy when Sheprd's changes.
 -- Rows answer the pointer as Sheprd's do. How a selected row is marked
 -- depends on the sidebar layout, so `sheprd-row` draws it from
@@ -27,7 +27,12 @@ return style {
 		-- pages; in a window of its own that shows black. Sheprd's dialog
 		-- surface (`card`) keeps it on the theme in light and dark.
 		[".feedback-window"] = { background = "card" },
+		-- The Details title's project-weight pill.
+		[".details-size"] = { background = "muted", color = "muted-foreground", radius = 999, padding = { 1, 6 }, size = "small", weight = "semibold" },
 		[".status-item:hover"] = { opacity = 0.75 },
+		-- The Agent View header's crumbs, their card and list (mods/crumbs).
+		[".sheprd-crumb-menu"] = { padding = 0, radius = 12 },
+		[".sheprd-crumb-item:hover"] = { background = "secondary" },
 		[".sheprd-link:hover"] = { opacity = 0.75 },
 		-- The device footer and its sheet, as Sheprd's own answer the pointer.
 		[".sheprd-device-picker:hover"] = { background = "secondary" },
@@ -75,6 +80,17 @@ return style {
 		[".mf-spaces-inline"] = { transition = "slide-fade 180ms ease-out" },
 		[".mf-spaces-pane"] = { transition = "slide-fade 180ms ease-out" },
 		[".mf-chip:hover"] = { opacity = 0.88 },
+		-- The Agent View's rows and headings ease to their new places as
+		-- the order changes, and close up as one goes.
+		[".mf-stream-item"] = { transition = "slide-fade 260ms ease-in-out" },
+		[".mf-stream-row:hover"] = { background = "secondary" },
+		-- The agent's right-click menu; its column draws the card.
+		[".mf-agent-menu"] = { padding = 0, radius = 14 },
+		[".mf-agent-tile"] = { background = "secondary" },
+		[".mf-agent-tile:hover"] = { background = "muted" },
+		[".mf-agent-item:hover"] = { background = "secondary" },
+		-- Code in a row's title and preview.
+		["text-mark"] = { background = "secondary", color = "foreground" },
 		[".mf-agent-card:hover"] = { background = "secondary" },
 		[".mf-settled-row:hover"] = { background = "secondary" },
 		-- New worktree dialog controls (mods/new_worktree).
