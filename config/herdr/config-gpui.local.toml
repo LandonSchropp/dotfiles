@@ -65,3 +65,6 @@ moonframe_window = true
 [keybindings]
 clear_pane = ""
 workspace_picker = ""
+
+[sound]
+enabled = false
